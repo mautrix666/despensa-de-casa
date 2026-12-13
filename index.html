@@ -411,13 +411,40 @@ function parseNotaTexto(texto){
     emitida_em:dataM?dataM[1]:null,loja:lojaM?lojaM[1].trim():null};
 }
 
+async function lerNotaAutomatico(link){
+  const r=await fetch(SB_URL+"/functions/v1/despensa-ler-nota",{method:"POST",
+    headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify({url:link})});
+  const j=await r.json().catch(()=>null);
+  if(!j||!j.ok||!j.nota||!j.nota.itens||!j.nota.itens.length) throw new Error((j&&j.erro)||"leitura_falhou");
+  return j.nota;
+}
+
 function processarTextoNota(texto){
-  const ehLink=/^https?:\/\//i.test(texto.trim());
+  const t=texto.trim();
+  // Chave de 44 números sozinha (RS): monta o link de consulta do SVRS.
+  const soChave=t.replace(/\D/g,"");
+  const ehLink=/^https?:\/\//i.test(t)||(/^\d{44}$/.test(soChave)&&soChave.startsWith("43"));
   if(ehLink){
-    const link=texto.trim();
+    const link=/^https?:\/\//i.test(t)?t:
+      "https://dfe-portal.svrs.rs.gov.br/Dfe/QrCodeNFce?p="+soChave+"|3|1";
     const chave=(link.match(/[?&]p=(\d{44})/)||[])[1]||null;
+    const root=sheet(`<h2>Lendo a nota…</h2><div class="scroll">
+      <p style="color:var(--mut);line-height:1.55">Buscando os itens direto no portal da SEFAZ, só um instante.</p></div>
+      <div class="foot"><button class="btn ghost" id="gCancelar">Cancelar</button></div>`);
+    root.querySelector("#gCancelar").onclick=fecharSheet;
+    lerNotaAutomatico(link).then(nota=>{
+      if(!nota.chave)nota.chave=chave;
+      previaNota(nota);
+    }).catch(()=>fluxoManualNota(link,chave));
+    return;
+  }
+  previaNota(parseNotaTexto(texto));
+}
+
+function fluxoManualNota(link,chave){
     const root=sheet(`<h2>Nota encontrada</h2><div class="scroll">
-      <p style="color:var(--mut);line-height:1.55">O portal da SEFAZ não deixa o app ler a nota direto. Faz assim, é rapidinho:</p>
+      <p style="color:var(--mut);line-height:1.55">Não consegui ler essa nota automaticamente. Faz assim, é rapidinho:</p>
       <p style="line-height:1.7">1. Toca em <b>Abrir a nota</b> (abre no portal oficial, sem login).<br>
       2. Na página da nota, seleciona tudo e copia o texto.<br>
       3. Volta aqui, cola no campo abaixo e toca em <b>Ler itens</b>.</p>
@@ -432,9 +459,6 @@ function processarTextoNota(texto){
       const nota=parseNotaTexto(t); if(!nota.chave)nota.chave=chave;
       previaNota(nota);
     };
-    return;
-  }
-  previaNota(parseNotaTexto(texto));
 }
 
 function previaNota(nota){

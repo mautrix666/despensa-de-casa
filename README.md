@@ -51,7 +51,23 @@ código da casa, que é guardado no banco só como hash (embaralhado).
 > **Nunca** coloque a chave `service_role` no site: ela é secreta e
 > ignora todas as proteções do banco.
 
-### 5. Ativa o GitHub Pages
+### 5. Publica a função de leitura automática da nota
+
+É ela que lê os itens direto do portal da SEFAZ quando tu escaneia o QR
+(o navegador sozinho não consegue, o portal bloqueia por CORS).
+
+1. No painel do teu projeto Supabase, abre **Edge Functions** (menu da esquerda).
+2. Clica em **Deploy a new function** → **Via Editor**, dá o nome
+   **`despensa-ler-nota`** (exatamente esse).
+3. Apaga o código de exemplo, cola o conteúdo de
+   [`supabase/functions/despensa-ler-nota/index.ts`](supabase/functions/despensa-ler-nota/index.ts)
+   e clica em **Deploy function**.
+
+Sem essa função o app continua funcionando, mas volta pro modo manual de
+abrir a nota no portal, copiar o texto e colar de volta. A função só aceita
+links dos domínios oficiais de consulta de NFC-e das SEFAZ estaduais.
+
+### 6. Ativa o GitHub Pages
 
 No teu fork: **Settings → Pages → Build and deployment →
 Source: Deploy from a branch → Branch: `main` / (root) → Save**.
@@ -62,7 +78,7 @@ Em um ou dois minutos teu site fica no ar em:
 https://SEU-USUARIO.github.io/despensa-de-casa/
 ```
 
-### 6. Cria a tua casa e compartilha com a família
+### 7. Cria a tua casa e compartilha com a família
 
 1. Abre o teu endereço, digita **teu nome** e toca em **"🏠 Criar minha casa"**.
 2. O app gera um código tipo `casa-xxxxxx` e já entra na tua despensa vazia.
@@ -79,10 +95,10 @@ Quer uma segunda família usando o mesmo site? É só ela tocar em
 ## Como funciona
 
 - **Escanear nota do mercado**: lê o QR code da NFC-e pela câmera, por foto
-  da nota ou colando o link/texto da nota. Os itens entram somando com o que
-  já tem, sem duplicar a mesma nota. Se o portal da SEFAZ bloquear a leitura
-  direta, o app te guia a abrir a nota no portal oficial, copiar o texto e
-  colar de volta.
+  da nota ou colando o link/texto da nota. Os itens são lidos automaticamente
+  do portal da SEFAZ (via Edge Function) e entram somando com o que já tem,
+  sem duplicar a mesma nota. Se a leitura automática falhar, o app te guia a
+  abrir a nota no portal oficial, copiar o texto e colar de volta.
 - **Despensa**: quantidade com −/+, "Tá pouco" em âmbar, "Acabou" em vermelho.
   Segurar um item por meio segundo seleciona vários pra excluir de uma vez.
 - **Lista de compras**: o que acabou primeiro, o que tá pouco depois, com
@@ -97,5 +113,6 @@ Quer uma segunda família usando o mesmo site? É só ela tocar em
 | --- | --- |
 | `index.html` | O app inteiro (HTML, CSS e JS num arquivo só) |
 | `schema.sql` | Tabelas e funções pra rodar no teu Supabase |
+| `supabase/functions/despensa-ler-nota/index.ts` | Edge Function que lê a nota no portal da SEFAZ |
 
 Feito com carinho pra não faltar leite em casa. 🥛
