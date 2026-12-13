@@ -79,8 +79,15 @@ nav button.on{color:var(--blue);font-weight:700}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 video{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:cover}
 .nota{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:6px}
-.nota .top{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:14px}
+.nota .cab{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nota .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:600;font-size:14px}
+.nota .valor{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.nota .seta{display:inline-block;color:var(--mut);font-size:12px;transition:transform .25s ease}
+.nota.aberta .seta{transform:rotate(180deg)}
 .nota .det{color:var(--mut);font-size:12px;margin-top:2px}
+.nota .itens{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
+.nota.aberta .itens{grid-template-rows:1fr}
+.nota .itens>div{overflow:hidden}
 .nota ul{margin:8px 0 2px;padding-left:18px;color:var(--mut);font-size:13px}
 .install{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;font-size:13px;color:var(--mut);line-height:1.5}
 .install b{color:var(--txt)}
@@ -116,6 +123,7 @@ let codigo=localStorage.getItem("desp_codigo")||"", usuario=localStorage.getItem
 let estado={itens:[],notas:[],casa:{nome:""}};
 let aba="despensa", filtro="todos", busca="";
 let selecionados=new Set(), modoSel=false;
+let notasAbertas=new Set();
 let sincronizando=false, ultimaSync=null;
 
 async function rpc(fn,args){
@@ -206,10 +214,13 @@ function render(){
       ${!faltam?`<div class="vazio">Nada faltando. 🎉<br>Quando algo acabar, marca "Acabou" na despensa que aparece aqui.</div>`:""}`;
   }else{
     corpo=`<h2 style="margin:8px 2px 4px;font-size:17px">Notas importadas</h2>
-      <div class="hint">Cada QR lido fica registrado aqui, sem duplicar.</div>
-      ${notas.length?notas.map(n=>`<div class="nota"><div class="top"><span>${esc(n.loja||"Mercado")}</span><span>${fmtR(n.total)}</span></div>
-        <div class="det">${esc(n.emitida_em||"")} · ${(n.itens||[]).length} itens${n.importada_por?" · por "+esc(n.importada_por):""}</div>
-        <ul>${(n.itens||[]).map(i=>`<li>${esc(i.nome)} — ${fmtQ(i.quantidade)} ${esc(i.unidade||"un")}</li>`).join("")}</ul></div>`).join("")
+      <div class="hint">Cada QR lido fica registrado aqui, sem duplicar. Toca numa nota pra ver os itens.</div>
+      ${notas.length?notas.map((n,idx)=>{const chaveNota=String(n.chave||idx);const aberta=notasAbertas.has(chaveNota);
+        return `<div class="nota${aberta?" aberta":""}" data-nota="${esc(chaveNota)}">
+        <div class="cab" data-nota-cab="${esc(chaveNota)}" role="button" aria-expanded="${aberta}" title="Toca pra ${aberta?"fechar":"ver"} os itens">
+        <div class="top"><span>${esc(n.loja||"Mercado")}</span><span class="valor">${fmtR(n.total)}<span class="seta">▾</span></span></div>
+        <div class="det">${esc(n.emitida_em||"")} · ${(n.itens||[]).length} itens${n.importada_por?" · por "+esc(n.importada_por):""}</div></div>
+        <div class="itens"><div><ul>${(n.itens||[]).map(i=>`<li>${esc(i.nome)} — ${fmtQ(i.quantidade)} ${esc(i.unidade||"un")}</li>`).join("")}</ul></div></div></div>`;}).join("")
       :`<div class="vazio">Nenhuma nota importada ainda.</div>`}`;
   }
   $("#app").innerHTML=`
@@ -494,6 +505,13 @@ function textoLista(){
 
 function ligarEventos(){
   document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>{aba=b.dataset.aba;render();});
+  document.querySelectorAll("[data-nota-cab]").forEach(cab=>cab.onclick=()=>{
+    const chaveNota=cab.dataset.notaCab, nota=cab.closest(".nota");
+    const abrir=!notasAbertas.has(chaveNota);
+    if(abrir)notasAbertas.add(chaveNota); else notasAbertas.delete(chaveNota);
+    if(nota)nota.classList.toggle("aberta",abrir);
+    cab.setAttribute("aria-expanded",String(abrir));
+  });
   const scan=$("#btnScan"); if(scan)scan.onclick=sheetScan;
   const bc=$("#btnCodigo"); if(bc)bc.onclick=()=>copiarTexto(codigo,"Código da casa copiado. Manda pra tua família entrar com ele.");
   const sair=$("#btnSair"); if(sair)sair.onclick=()=>{ if(confirm("Sair desta casa neste celular? A lista continua salva na nuvem.")){
