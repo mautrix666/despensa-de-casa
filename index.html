@@ -89,6 +89,9 @@ video{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:
 .login h1{font-size:26px;text-align:center}
 .login p{color:var(--mut);text-align:center;line-height:1.5}
 .login .btn{width:100%;padding:14px;margin-top:14px;font-size:16px}
+.login .ou{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px;margin:20px 0 2px}
+.login .ou::before,.login .ou::after{content:"";flex:1;border-top:1px solid var(--line)}
+.codigoNovo{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:1px;text-align:center;background:var(--card2);border:1px dashed var(--blue);border-radius:14px;padding:16px 8px;margin:12px 0;word-break:break-all}
 .erro{color:var(--red);min-height:20px;text-align:center;margin-top:10px;font-size:14px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:140px;background:#12325f;color:#fff;padding:10px 16px;border-radius:999px;z-index:30;display:none;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.5);max-width:92vw;text-align:center}
 .previtem{display:flex;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14px}
@@ -99,6 +102,14 @@ video{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:
 <div id="app"></div>
 <div class="toast" id="toast"></div>
 <script>
+// ============================================================
+// TROQUE AQUI pelas credenciais do SEU projeto Supabase
+// (Settings -> API no painel do Supabase):
+//   SB_URL = "Project URL"   (ex.: https://abcdefgh.supabase.co)
+//   SB_KEY = "anon public" key (chave publica, pode ficar no site)
+// Antes disso, rode o arquivo schema.sql no SQL Editor do seu
+// projeto. Passo a passo completo no README.md do repositorio.
+// ============================================================
 const SB_URL="https://hlrvfxaaqcttshodssny.supabase.co", SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhscnZmeGFhcWN0dHNob2Rzc255Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NzEzMjcsImV4cCI6MjEwODA0NzMyN30.XUGwtwwg4N9KCMfKlj-K981-9uGbhc4degdcnP71a48";
 const $=s=>document.querySelector(s);
 let codigo=localStorage.getItem("desp_codigo")||"", usuario=localStorage.getItem("desp_usuario")||"";
@@ -206,6 +217,7 @@ function render(){
       <div class="chips"><span class="chip">Em casa: <b>${emCasa}</b></span>
       <span class="chip">Acabou: <b>${acabou.length}</b></span>
       <span class="chip">${esc(estado.casa?.nome||"")}</span>
+      <button class="chip" id="btnCodigo" title="Copiar o código da casa pra compartilhar">Código: <b>${esc(codigo)}</b> ⧉</button>
       <button class="chip" id="btnSair">Trocar de casa</button></div></header>
     <main>${corpo}</main>
     <div class="scanwrap"><button class="scan" id="btnScan">⌗&nbsp; Escanear nota do mercado</button></div>
@@ -222,22 +234,46 @@ function render(){
   atualizarSync(); ligarEventos();
 }
 
+function gerarCodigo(){
+  const alfabeto="abcdefghjkmnpqrstuvwxyz23456789";
+  const bytes=new Uint8Array(6); crypto.getRandomValues(bytes);
+  return "casa-"+[...bytes].map(b=>alfabeto[b%alfabeto.length]).join("");
+}
+async function copiarTexto(texto,msg){
+  try{ await navigator.clipboard.writeText(texto); }
+  catch(e){
+    const ta=document.createElement("textarea"); ta.value=texto; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  toast(msg||"Copiado.");
+}
+function mostrarCodigoNovo(c){
+  const root=sheet(`<h2>🎉 Tua casa foi criada!</h2><div class="scroll">
+    <p style="color:var(--mut);line-height:1.55;margin:0">Este é o código da tua família. <b style="color:var(--txt)">Guarda ele</b> e manda pra quem for usar contigo: cada pessoa entra com o <b style="color:var(--txt)">mesmo código</b> e o próprio nome, e todos veem a mesma despensa.</p>
+    <div class="codigoNovo">${esc(c)}</div>
+    <p style="color:var(--mut);line-height:1.55;margin:0">Sem esse código não dá pra entrar na tua casa em outro celular, então salva ele num lugar seguro.</p></div>
+    <div class="foot"><button class="btn ghost" id="cnCopiar">Copiar código</button>
+    <button class="btn" id="cnOk">Entendi, entrar</button></div>`);
+  root.querySelector("#cnCopiar").onclick=()=>copiarTexto(c,"Código copiado.");
+  root.querySelector("#cnOk").onclick=fecharSheet;
+}
 function renderLogin(){
   $("#app").innerHTML=`<div class="login">
     <h1>🧺 Despensa de Casa</h1>
-    <p>A mesma lista nos dois celulares.<br>Entra com o código da casa e o teu nome.</p>
-    <label style="display:block;color:var(--mut);font-size:13px;margin:16px 0 4px">Código da casa</label>
-    <input id="lgCodigo" placeholder="ex.: casa-azul-42" autocomplete="off" autocapitalize="none">
-    <label style="display:block;color:var(--mut);font-size:13px;margin:12px 0 4px">Teu nome</label>
+    <p>A lista do que tem em casa, compartilhada com a tua família.</p>
+    <label style="display:block;color:var(--mut);font-size:13px;margin:16px 0 4px">Teu nome</label>
     <input id="lgNome" placeholder="ex.: Mauricio" value="${esc(usuario)}">
+    <label style="display:block;color:var(--mut);font-size:13px;margin:12px 0 4px">Código da casa</label>
+    <input id="lgCodigo" placeholder="ex.: casa-azul-42" autocomplete="off" autocapitalize="none">
     <button class="btn" id="lgEntrar">Entrar</button>
-    <button class="btn ghost" id="lgCriar" style="background:var(--card2)">Criar uma casa nova com esse código</button>
+    <div class="ou">primeira vez aqui?</div>
+    <button class="btn ghost" id="lgCriar" style="background:var(--card2)">🏠 Criar minha casa</button>
+    <p style="font-size:13px">Criando, tu recebe um código novo pra compartilhar com a tua família. Quem já tem código é só entrar acima, com o <b>mesmo código</b> no celular dela.</p>
     <div class="erro" id="lgErro"></div>
-    <p style="font-size:13px">Quem for usar contigo entra com o <b>mesmo código</b> no celular dela, e vocês veem a mesma despensa.</p>
   </div>`;
   const ler=()=>({c:$("#lgCodigo").value.trim().toLowerCase(),n:$("#lgNome").value.trim()});
   $("#lgEntrar").onclick=async()=>{
-    const {c,n}=ler(); if(!c||!n){$("#lgErro").textContent="Preenche o código e o teu nome.";return;}
+    const {c,n}=ler(); if(!c||!n){$("#lgErro").textContent="Preenche o teu nome e o código da casa.";return;}
     codigo=c; usuario=n;
     const r=await rpc("despensa_estado",{p_codigo:c}).catch(()=>null);
     if(!r||!r.ok){codigo="";$("#lgErro").textContent=(r&&r.erro)||"Sem conexão.";return;}
@@ -245,12 +281,21 @@ function renderLogin(){
     estado=r; ultimaSync=new Date(); render();
   };
   $("#lgCriar").onclick=async()=>{
-    const {c,n}=ler(); if(!c||!n){$("#lgErro").textContent="Preenche o código e o teu nome.";return;}
-    const r=await rpc("despensa_criar_casa",{p_codigo:c,p_nome:"Casa do "+n}).catch(()=>null);
-    if(!r||!r.ok){$("#lgErro").textContent=(r&&r.erro)||"Sem conexão.";return;}
-    codigo=c; usuario=n;
-    localStorage.setItem("desp_codigo",c); localStorage.setItem("desp_usuario",n);
-    await carregar(); render();
+    const {n}=ler(); if(!n){$("#lgErro").textContent="Preenche o teu nome pra criar a casa.";$("#lgNome").focus();return;}
+    const btn=$("#lgCriar"); btn.disabled=true; btn.textContent="Criando tua casa…";
+    let criado=null, ultimoErro="";
+    for(let tentativa=0;tentativa<8&&!criado;tentativa++){
+      const c=gerarCodigo();
+      const r=await rpc("despensa_criar_casa",{p_codigo:c,p_nome:"Casa do "+n}).catch(()=>null);
+      if(r&&r.ok) criado=c;
+      else ultimoErro=(r&&r.erro)||"Sem conexão.";
+      if(ultimoErro&&!/já existe/.test(ultimoErro)) break;
+    }
+    if(!criado){btn.disabled=false;btn.textContent="🏠 Criar minha casa";$("#lgErro").textContent=ultimoErro||"Não deu pra criar. Tenta de novo.";return;}
+    codigo=criado; usuario=n;
+    localStorage.setItem("desp_codigo",criado); localStorage.setItem("desp_usuario",n);
+    estado={itens:[],notas:[],casa:{nome:"Casa do "+n}};
+    render(); mostrarCodigoNovo(criado); carregar(true);
   };
 }
 function sheet(html){
@@ -426,6 +471,7 @@ function textoLista(){
 function ligarEventos(){
   document.querySelectorAll("[data-aba]").forEach(b=>b.onclick=()=>{aba=b.dataset.aba;render();});
   const scan=$("#btnScan"); if(scan)scan.onclick=sheetScan;
+  const bc=$("#btnCodigo"); if(bc)bc.onclick=()=>copiarTexto(codigo,"Código da casa copiado. Manda pra tua família entrar com ele.");
   const sair=$("#btnSair"); if(sair)sair.onclick=()=>{ if(confirm("Sair desta casa neste celular? A lista continua salva na nuvem.")){
     codigo="";localStorage.removeItem("desp_codigo");render(); } };
   const fi=$("#fechaInstall"); if(fi)fi.onclick=()=>{localStorage.setItem("desp_install_ok","1");render();};
